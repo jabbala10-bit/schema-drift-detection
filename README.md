@@ -39,7 +39,7 @@ Package contents:
 Run:
 
 ```powershell
-uv run agentos run examples/schema_drift_detection/workflow.yaml
+agentos run workflow.yaml
 ```
 
 Expected outcome: the workflow detects a breaking type change and a new PII field,
