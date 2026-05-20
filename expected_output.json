@@ -1,0 +1,87 @@
+{
+  "audit_status": "ready",
+  "dataset": "orders",
+  "baseline_version": 12,
+  "current_version": 13,
+  "severity": "breaking",
+  "max_compatibility": "breaking",
+  "max_risk": "high",
+  "recommended_action": "block_downstream_pipeline",
+  "matrix_action": "block",
+  "approval_status": "ready-for-data-owner-review",
+  "breaking_change_count": 1,
+  "conditional_change_count": 1,
+  "pii_field_count": 1,
+  "compatibility_findings": [
+    {
+      "change": "add_required_column",
+      "field": "fulfillment_region",
+      "compatibility": "conditionally_compatible",
+      "risk": "medium",
+      "action": "pause_for_approval",
+      "evidence_required": [
+        "default-value-or-backfill-plan"
+      ]
+    },
+    {
+      "change": "add_nullable_column",
+      "field": "marketing_consent",
+      "compatibility": "compatible",
+      "risk": "low",
+      "action": "allow"
+    },
+    {
+      "change": "add_nullable_column",
+      "field": "raw_customer_phone",
+      "compatibility": "compatible",
+      "risk": "low",
+      "action": "allow"
+    },
+    {
+      "change": "incompatible_type_change",
+      "field": "order_total",
+      "compatibility": "breaking",
+      "risk": "high",
+      "action": "block",
+      "from": "number",
+      "to": "string",
+      "evidence_required": [
+        "schema-owner-signoff",
+        "consumer-impact-review"
+      ]
+    },
+    {
+      "change": "make_column_nullable",
+      "field": "customer_email",
+      "compatibility": "compatible",
+      "risk": "low",
+      "action": "allow"
+    },
+    {
+      "change": "enum_expansion",
+      "field": "status",
+      "compatibility": "compatible",
+      "risk": "low",
+      "action": "allow",
+      "added_values": [
+        "refunded"
+      ]
+    }
+  ],
+  "type_changes": [
+    {
+      "field": "order_total",
+      "from": "number",
+      "to": "string"
+    }
+  ],
+  "added_pii_fields": [
+    "raw_customer_phone"
+  ],
+  "demo_verification": {
+    "uses_agentos_constraints": true,
+    "use_case_code_is_examples_scoped": true,
+    "requires_data_owner_approval": true,
+    "blocks_breaking_drift": true
+  }
+}

@@ -1,0 +1,82 @@
+name: schema-drift-governance
+version: "1"
+description: Data contract controls for schema drift detection.
+owner: data-platform
+environment: dev
+rules:
+  - id: schema_drift.breaking_changes_block_release
+    description: Compatibility matrix marks breaking drift as a release blocker.
+    target: workflow
+    owner: data-platform
+    version: "1"
+    severity: critical
+    when:
+      field_equals:
+        max_compatibility: breaking
+    require:
+      evidence:
+        schema_breaking_exception_approved: true
+    otherwise: block
+  - id: schema_drift.conditional_changes_require_review
+    description: Medium-risk conditional drift requires schema owner review.
+    target: approval
+    owner: data-platform
+    version: "1"
+    severity: warning
+    when:
+      field_equals:
+        max_compatibility: conditionally_compatible
+    require:
+      approval_queue: data-governance
+    otherwise: pause_for_approval
+  - id: schema_drift.breaking_drift_requires_owner_approval
+    description: Breaking schema drift must pause for data-owner approval.
+    target: approval
+    owner: data-platform
+    version: "1"
+    severity: critical
+    when:
+      field_equals:
+        severity: breaking
+    require:
+      approval_queue: data-governance
+    otherwise: pause_for_approval
+  - id: schema_drift.high_risk_changes_require_impact_review
+    description: High-risk drift requires downstream consumer impact evidence.
+    target: action
+    owner: data-platform
+    version: "1"
+    severity: critical
+    when:
+      action: data_contract.promote_schema
+      field_equals:
+        max_risk: high
+    require:
+      evidence:
+        consumer_impact_review: true
+    otherwise: block
+  - id: schema_drift.pii_field_requires_classification
+    description: New PII fields require classification evidence before release.
+    target: action
+    owner: privacy-engineering
+    version: "1"
+    severity: critical
+    when:
+      action: data_contract.promote_schema
+      field_greater_than:
+        pii_field_count: 0
+    require:
+      evidence:
+        pii_classification_review: true
+    otherwise: block
+  - id: schema_drift.schema_sources_must_be_trusted
+    description: Drift checks must use the schema registry and warehouse metadata sources.
+    target: source
+    owner: data-platform
+    version: "1"
+    severity: error
+    when:
+      source_in: [warehouse-postgres]
+    require:
+      sources: [schema-registry, warehouse-postgres]
+    otherwise: block

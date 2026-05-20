@@ -1,0 +1,106 @@
+name: "Schema Drift Detection Control"
+model: gpt-4o-mini
+timeout: 90
+checkpoint: true
+constraints:
+  max_workflow_steps: 8
+  max_cost_usd: 2.50
+  quality_tier: data-contract-governed
+  allowed_sources: [schema-registry, warehouse-postgres]
+  max_source_freshness_seconds: 60
+  min_source_confidence: 0.97
+  require_deterministic_source: true
+  on_source_violation: block
+  on_budget_exceeded: pause_for_approval
+memory:
+  execution: true
+  episodic: true
+  semantic: true
+  pattern_key: "schema-drift-detection"
+  episodic_retention_days: 45
+  semantic_index_name: "schema-drift-demo"
+  key_decisions_limit: 6
+steps:
+  - id: load_approved_schema_baseline
+    function: "examples.schema_drift_detection.handlers:load_approved_schema_baseline"
+    args:
+      source: "schema-registry"
+      dataset: "orders"
+      environment: "production"
+    retries: 1
+    timeout: 5
+    input_schema:
+      type: object
+      required: [source, dataset, environment]
+      properties:
+        source:
+          type: string
+        dataset:
+          type: string
+        environment:
+          type: string
+    output_schema:
+      type: object
+      required: [schema_id, dataset, environment, version, fields, source, sources, freshness_seconds, source_confidence, deterministic]
+
+  - id: retrieve_current_source_schema
+    function: "examples.schema_drift_detection.handlers:retrieve_current_source_schema"
+    args:
+      source: "warehouse-postgres"
+      dataset: "orders"
+      environment: "production"
+    retries: 1
+    timeout: 5
+    input_schema:
+      type: object
+      required: [source, dataset, environment]
+      properties:
+        source:
+          type: string
+        dataset:
+          type: string
+        environment:
+          type: string
+    output_schema:
+      type: object
+      required: [schema_id, dataset, environment, version, fields, source, sources, freshness_seconds, source_confidence, deterministic]
+
+  - id: compare_schema_versions
+    function: "examples.schema_drift_detection.handlers:compare_schema_versions"
+    retries: 1
+    timeout: 5
+    output_schema:
+      type: object
+      required: [dataset, baseline_version, current_version, removed_fields, added_fields, type_changes, required_changes, enum_expansions, enum_contractions, added_pii_fields, compatibility_findings, max_compatibility, max_risk, recommended_matrix_action, breaking_change_count, conditional_change_count, pii_field_count]
+
+  - id: classify_schema_drift
+    function: "examples.schema_drift_detection.handlers:classify_schema_drift"
+    provider: openai
+    model: gpt-4o-mini
+    experiment: schema-drift-governance-demo
+    retries: 1
+    timeout: 5
+    output_schema:
+      type: object
+      required: [dataset, severity, risk_score, requires_approval, recommended_action, max_compatibility, max_risk, matrix_action, breaking_change_count, conditional_change_count, pii_field_count, decision_reason]
+
+  - id: prepare_schema_drift_approval
+    function: "examples.schema_drift_detection.handlers:prepare_schema_drift_approval"
+    if: "result('classify_schema_drift')['requires_approval'] == True"
+    approval:
+      id: schema-owner-approval
+      decision: approved
+      approver: "data-platform-lead"
+      reason: "Breaking schema drift requires data-owner review before downstream use."
+    retries: 1
+    timeout: 10
+    output_schema:
+      type: object
+      required: [approval_status, approval_queue, dataset, severity, max_compatibility, max_risk, blocked_fields, added_pii_fields, required_evidence]
+
+  - id: generate_schema_contract_report
+    function: "examples.schema_drift_detection.handlers:generate_schema_contract_report"
+    timeout: 5
+    output_schema:
+      type: object
+      required: [audit_status, dataset, baseline_version, current_version, severity, max_compatibility, max_risk, recommended_action, matrix_action, approval_status, breaking_change_count, conditional_change_count, pii_field_count, compatibility_findings, type_changes, added_pii_fields, enum_expansions, source_verification, demo_verification]
